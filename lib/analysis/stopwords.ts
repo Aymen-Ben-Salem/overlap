@@ -3,9 +3,16 @@
  * They are dropped before shingling so that "the", "of", "le", "de"... cannot
  * create matches on their own, and so swapping them does not hide copying.
  * Lists are stored already normalized (lowercase, no accents).
+ *
+ * Shingling drops the stop-words of BOTH languages from every text. If each
+ * text dropped only its own language's list, an English passage pasted into
+ * a French essay would keep "the", "of"... on one side and lose them on the
+ * other, so its shingles would never line up with the source. One shared list
+ * keeps every pair comparable. The per-text language is still detected, to
+ * tag documents.
  */
 
-import { normalize } from "./text";
+import { normalize, type Term } from "./text";
 
 export type Language = "en" | "fr";
 
@@ -30,10 +37,13 @@ function toSet(words: string): Set<string> {
   return new Set(words.split(/\s+/).filter(Boolean).map(normalize));
 }
 
-export const STOP_WORDS: Record<Language, Set<string>> = {
+const STOP_WORDS: Record<Language, Set<string>> = {
   en: toSet(ENGLISH),
   fr: toSet(FRENCH),
 };
+
+/** Every English and French stop-word: what shingling drops from every text. */
+export const ALL_STOP_WORDS: ReadonlySet<string> = new Set([...STOP_WORDS.en, ...STOP_WORDS.fr]);
 
 /**
  * Guess the language from normalized terms: whichever language's stop-words
@@ -49,8 +59,7 @@ export function guessLanguage(values: string[]): Language {
   return fr > en ? "fr" : "en";
 }
 
-/** Keep only the terms that are not stop-words in the given language. */
-export function withoutStopWords<T extends { value: string }>(terms: T[], language: Language): T[] {
-  const stop = STOP_WORDS[language];
-  return terms.filter((term) => !stop.has(term.value));
+/** Keep only the terms that are not stop-words. */
+export function withoutStopWords(terms: Term[], stopWords: ReadonlySet<string>): Term[] {
+  return terms.filter((term) => !stopWords.has(term.value));
 }

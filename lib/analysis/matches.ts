@@ -5,6 +5,7 @@
  * shingling skipped (stop-words), then mapped back to character offsets.
  */
 
+import { addToGroup } from "./groups";
 import type { PreparedText } from "./prepare";
 
 export type Match = { aStart: number; aEnd: number; bStart: number; bEnd: number; wordCount: number };
@@ -18,11 +19,7 @@ type Span = { aFrom: number; aTo: number; bFrom: number; bTo: number };
 export function matchPassages(a: PreparedText, b: PreparedText, shingleSize: number): Match[] {
   // Where each shingle of B starts.
   const positionsInB = new Map<number, number[]>();
-  b.hashes.forEach((hash, j) => {
-    const list = positionsInB.get(hash);
-    if (list) list.push(j);
-    else positionsInB.set(hash, [j]);
-  });
+  b.hashes.forEach((hash, j) => addToGroup(positionsInB, hash, j));
 
   // Hits (i in A, j in B), sorted by diagonal j - i then by i, so shingles
   // that follow each other in both texts end up next to each other.

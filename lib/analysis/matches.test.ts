@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findMatches } from "./index";
-import { BEES_REFERENCE, PHONES_ESSAY, VOLCANO_ESSAY } from "./fixtures";
+import { BEES_REFERENCE, FRENCH_ESSAY, PHONES_ESSAY, PRINTING_REFERENCE, VOLCANO_ESSAY } from "./fixtures";
 
 const PASSAGE = PHONES_ESSAY.split(/\n\s*\n/)[1];
 
@@ -73,5 +73,15 @@ describe("findMatches", () => {
     expect(findMatches(PHONES_ESSAY, VOLCANO_ESSAY)).toEqual([]);
     expect(findMatches("Too short.", PHONES_ESSAY)).toEqual([]);
     expect(findMatches("", "")).toEqual([]);
+  });
+
+  it("highlights an English passage pasted into a French essay", () => {
+    const passage = PRINTING_REFERENCE.split(/\n\s*\n/)[0];
+    const mixed = [FRENCH_ESSAY, passage].join("\n\n");
+
+    const matches = findMatches(mixed, PRINTING_REFERENCE);
+
+    expect(matches).toHaveLength(1);
+    expect(mixed.slice(matches[0].aStart, matches[0].aEnd)).toBe(passage.replace(/\.$/, ""));
   });
 });

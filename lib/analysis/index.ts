@@ -3,9 +3,10 @@
  * This file is the only entry point; everything else in the folder is internal.
  */
 
+import { addToGroup } from "./groups";
 import { matchPassages, type Match } from "./matches";
-import { prepare } from "./prepare";
-import { guessLanguage, type Language } from "./stopwords";
+import { prepare, type Settings } from "./prepare";
+import { ALL_STOP_WORDS, guessLanguage, type Language } from "./stopwords";
 import { tokenize } from "./text";
 import { cosine, tfidfVectors } from "./tfidf";
 
@@ -13,13 +14,16 @@ export type { Language, Match };
 
 export type DocumentKind = "submission" | "reference";
 export type AnalysisDocument = { id: string; kind: DocumentKind; text: string };
+/** Only tests override these; the app always uses the defaults. */
 export type EngineOptions = {
   /** Words per shingle. Default 5. */
   shingleSize?: number;
+  /** Words dropped before shingling, normalized. Default: English + French stop-words. */
+  stopWords?: ReadonlySet<string>;
 };
 
 export type DocumentResult = { id: string; language: Language; wordCount: number };
-export type PairResult = {
+export type AnalysisPair = {
   aId: string;
   bId: string;
   /** Fraction of A's shingles found in B ("how much of A is in B"). */
@@ -31,20 +35,27 @@ export type PairResult = {
   /** TF-IDF cosine (shared vocabulary), for information only. */
   topicSimilarity: number;
 };
-export type AnalysisResult = { documents: DocumentResult[]; pairs: PairResult[] };
+export type AnalysisResult = { documents: DocumentResult[]; pairs: AnalysisPair[] };
 
 const DEFAULT_SHINGLE_SIZE = 5;
+
+function settingsFrom(options: EngineOptions): Settings {
+  return {
+    shingleSize: options.shingleSize ?? DEFAULT_SHINGLE_SIZE,
+    stopWords: options.stopWords ?? ALL_STOP_WORDS,
+  };
+}
 
 /**
  * Compare every submission with every other submission and with every
  * reference (never reference with reference) and score each pair.
  */
 export function analyze(documents: AnalysisDocument[], options: EngineOptions = {}): AnalysisResult {
-  const k = options.shingleSize ?? DEFAULT_SHINGLE_SIZE;
+  const settings = settingsFrom(options);
   const n = documents.length;
 
   const prepared = documents.map((doc) => {
-    const { language, wordCount, terms, hashes } = prepare(doc.text, k);
+    const { language, wordCount, terms, hashes } = prepare(doc.text, settings);
     return { doc, language, wordCount, terms, shingles: new Set(hashes) };
   });
   const vectors = tfidfVectors(prepared.map((p) => p.terms.map((t) => t.value)));
@@ -53,11 +64,7 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
   // shingles through it only touches shingles that are actually shared.
   const index = new Map<number, number[]>();
   prepared.forEach(({ shingles }, docIndex) => {
-    for (const hash of shingles) {
-      const holders = index.get(hash);
-      if (holders) holders.push(docIndex);
-      else index.set(hash, [docIndex]);
-    }
+    for (const hash of shingles) addToGroup(index, hash, docIndex);
   });
   // shared[i * n + j] = number of shingles documents i and j (i < j) have in common.
   const shared = new Uint32Array(n * n);
@@ -69,7 +76,7 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
     }
   }
 
-  const pairs: PairResult[] = [];
+  const pairs: AnalysisPair[] = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       const a = prepared[i];
@@ -101,8 +108,8 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
  * passage; passages never overlap and come back in the order of textA.
  */
 export function findMatches(textA: string, textB: string, options: EngineOptions = {}): Match[] {
-  const k = options.shingleSize ?? DEFAULT_SHINGLE_SIZE;
-  return matchPassages(prepare(textA, k), prepare(textB, k), k);
+  const settings = settingsFrom(options);
+  return matchPassages(prepare(textA, settings), prepare(textB, settings), settings.shingleSize);
 }
 
 /** Detect whether a text is English or French, from its stop-word frequency. */

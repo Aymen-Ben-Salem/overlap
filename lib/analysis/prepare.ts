@@ -1,11 +1,14 @@
 /**
  * The per-document part of the pipeline: tokenize → normalize → detect the
- * language → drop stop-words → hash 5-word shingles.
+ * language → drop stop-words → hash k-word shingles.
  */
 
 import { shingleHashes } from "./shingles";
 import { guessLanguage, withoutStopWords, type Language } from "./stopwords";
 import { tokenize, type Term } from "./text";
+
+/** The engine's settings once defaults are filled in. */
+export type Settings = { shingleSize: number; stopWords: ReadonlySet<string> };
 
 export type PreparedText = {
   language: Language;
@@ -18,10 +21,10 @@ export type PreparedText = {
   hashes: number[];
 };
 
-export function prepare(text: string, shingleSize: number): PreparedText {
+export function prepare(text: string, settings: Settings): PreparedText {
   const { terms: allTerms, wordCount } = tokenize(text);
   const language = guessLanguage(allTerms.map((t) => t.value));
-  const terms = withoutStopWords(allTerms, language);
-  const hashes = shingleHashes(terms.map((t) => t.value), shingleSize);
+  const terms = withoutStopWords(allTerms, settings.stopWords);
+  const hashes = shingleHashes(terms.map((t) => t.value), settings.shingleSize);
   return { language, wordCount, allTerms, terms, hashes };
 }

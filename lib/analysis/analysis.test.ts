@@ -104,6 +104,22 @@ describe("analyze: disguised and partial copies", () => {
   });
 });
 
+describe("analyze: mixed languages", () => {
+  it("still finds an English passage pasted into a French essay", () => {
+    const passage = paragraphs(PRINTING_REFERENCE)[0];
+    const mixed = [FRENCH_ESSAY, passage].join("\n\n");
+    // The two texts are tagged with different languages...
+    expect(detectLanguage(mixed)).toBe("fr");
+    expect(detectLanguage(passage)).toBe("en");
+
+    const { pairs } = analyze([sub("mixed", mixed), sub("passage", passage)]);
+
+    // ...yet the whole passage is still found in the essay.
+    expect(pairs[0].containmentBA).toBe(1);
+    expect(riskLevel(pairs[0].score, DEFAULT_THRESHOLDS)).toBe("high");
+  });
+});
+
 describe("analyze: topic similarity", () => {
   it("scores two same-topic essays with no shared passages Clear, but with a noticeable topic similarity", () => {
     const { pairs } = analyze([
