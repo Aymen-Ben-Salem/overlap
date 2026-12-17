@@ -1,8 +1,12 @@
 import { defineConfig } from "vitest/config";
-import tsconfigPaths from "vite-tsconfig-paths";
 
+// Run Vitest through `npm test` (scripts/vitest.mjs), not `npx vitest`:
+// the script fixes a Windows drive-letter issue before Vitest starts.
 export default defineConfig({
-  plugins: [tsconfigPaths()],
+  resolve: {
+    // Resolve the "@/..." import alias from tsconfig.json.
+    tsconfigPaths: true,
+  },
   test: {
     environment: "node",
     include: ["**/*.test.ts"],
