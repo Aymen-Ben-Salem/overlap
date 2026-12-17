@@ -59,10 +59,13 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
       else index.set(hash, [docIndex]);
     }
   });
+  // shared[i * n + j] = number of shingles documents i and j (i < j) have in common.
   const shared = new Uint32Array(n * n);
   for (const holders of index.values()) {
-    for (let x = 0; x < holders.length; x++) {
-      for (let y = x + 1; y < holders.length; y++) shared[holders[x] * n + holders[y]]++;
+    for (let first = 0; first < holders.length; first++) {
+      for (let second = first + 1; second < holders.length; second++) {
+        shared[holders[first] * n + holders[second]]++;
+      }
     }
   }
 

@@ -10,6 +10,8 @@ import { tokenize, type Term } from "./text";
 export type PreparedText = {
   language: Language;
   wordCount: number;
+  /** Every term, stop-words included, in reading order. */
+  allTerms: Term[];
   /** Content terms (stop-words removed), with their original offsets. */
   terms: Term[];
   /** hashes[i] is the shingle covering terms[i .. i+k-1]. */
@@ -21,5 +23,5 @@ export function prepare(text: string, shingleSize: number): PreparedText {
   const language = guessLanguage(allTerms.map((t) => t.value));
   const terms = withoutStopWords(allTerms, language);
   const hashes = shingleHashes(terms.map((t) => t.value), shingleSize);
-  return { language, wordCount, terms, hashes };
+  return { language, wordCount, allTerms, terms, hashes };
 }

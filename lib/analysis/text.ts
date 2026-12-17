@@ -7,6 +7,8 @@
 export type Term = {
   /** Normalized form: lowercase, no accents, no punctuation. */
   value: string;
+  /** Position of this term among all the text's terms, stop-words included. */
+  position: number;
   /** Index of the word (in the original text) this term belongs to. */
   wordIndex: number;
   /** Character range of that word in the original text. */
@@ -40,7 +42,7 @@ export function tokenize(text: string): { terms: Term[]; wordCount: number } {
     const start = match.index;
     const end = start + match[0].length;
     for (const part of match[0].split(APOSTROPHE)) {
-      terms.push({ value: normalize(part), wordIndex, start, end });
+      terms.push({ value: normalize(part), position: terms.length, wordIndex, start, end });
     }
     wordIndex++;
   }

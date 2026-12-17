@@ -19,10 +19,19 @@ describe("findMatches", () => {
     const inCopier = copier.slice(m.aStart, m.aEnd);
     const inSource = PHONES_ESSAY.slice(m.bStart, m.bEnd);
     expect(inCopier).toBe(inSource);
-    expect(PASSAGE.includes(inCopier)).toBe(true);
-    // The range covers almost the whole passage (it may stop short of a trailing stop-word).
-    expect(m.wordCount).toBeGreaterThan(words(PASSAGE) - 3);
-    expect(m.wordCount).toBeLessThanOrEqual(words(PASSAGE));
+    // The whole passage, from its first word to its last (only the final full stop is outside a word).
+    expect(inCopier).toBe(PASSAGE.replace(/\.$/, ""));
+    expect(m.wordCount).toBe(words(PASSAGE));
+  });
+
+  it("highlights every copy when the same passage was pasted twice", () => {
+    const copier = [PASSAGE, VOLCANO_ESSAY, PASSAGE].join("\n\n");
+
+    const matches = findMatches(copier, PHONES_ESSAY);
+
+    expect(matches).toHaveLength(2);
+    expect(matches[0].aEnd).toBeLessThan(matches[1].aStart);
+    expect(matches[0].bStart).toBe(matches[1].bStart);
   });
 
   it("merges neighbouring fragments into one range when a word in the middle was changed", () => {
