@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, FileStack, Pencil, Plus } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { OutdatedBadge } from "@/components/outdated-badge";
 import { PageHeader } from "@/components/page-header";
 import { RiskBadge } from "@/components/risk-badge";
 import { Button } from "@/components/ui/button";
@@ -122,7 +123,7 @@ export default async function CoursePage(props: PageProps<"/courses/[courseId]">
                       <span className="flex flex-wrap items-center gap-2">
                         {formatDate(assignment.latestRun.createdAt)}
                         {assignment.latestRun.outdated && (
-                          <span className="rounded-full border px-2 py-0.5 text-[12px] text-muted-foreground">Outdated</span>
+                          <OutdatedBadge className="h-5" />
                         )}
                       </span>
                     ) : (

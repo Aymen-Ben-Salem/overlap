@@ -35,7 +35,10 @@ export async function runAnalysis(userId: string, assignmentId: string): Promise
   });
   if (!assignment) return null;
 
-  const documents = assignment.documents;
+  // Submissions first, so a submission ↔ reference pair always has the reference as B.
+  const documents = [...assignment.documents].sort(
+    (x, y) => Number(x.kind === "REFERENCE") - Number(y.kind === "REFERENCE") || x.label.localeCompare(y.label),
+  );
   const submissionCount = documents.filter((d) => d.kind === "SUBMISSION").length;
   if (submissionCount < MIN_SUBMISSIONS) {
     return { ok: false, message: `The analysis needs at least ${MIN_SUBMISSIONS} submissions to compare.` };
@@ -175,16 +178,6 @@ export async function getRun(userId: string, runId: string): Promise<RunDetail |
     outdated: run.createdAt < documentsChangedAt,
     latest: runs[0]?.id === run.id,
   };
-}
-
-/** The id of the assignment's newest run, if it has one. */
-export async function latestRunId(userId: string, assignmentId: string): Promise<string | null> {
-  const run = await db.analysisRun.findFirst({
-    where: { ...ownedBy(userId), assignmentId },
-    orderBy: { createdAt: "desc" },
-    select: { id: true },
-  });
-  return run?.id ?? null;
 }
 
 export type RunListItem = RunSummary & { highCount: number; suspiciousCount: number; outdated: boolean };

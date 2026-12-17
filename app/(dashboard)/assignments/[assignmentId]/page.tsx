@@ -9,6 +9,10 @@ import { getAssignment } from "@/lib/assignments";
 import { requireUser } from "@/lib/auth";
 import { getDocument } from "@/lib/documents/store";
 import { formatDate, plural, toDateInput } from "@/lib/format";
+import { getRun, listRuns, MIN_SUBMISSIONS } from "@/lib/runs";
+import { RunAnalysisButton } from "../../runs/run-analysis-button";
+import { RunHistory } from "../../runs/run-history";
+import { RunResults } from "../../runs/run-results";
 import { updateAssignmentAction } from "../actions";
 import { AssignmentFormDialog } from "../assignment-form-dialog";
 import { DeleteAssignment } from "../delete-assignment";
@@ -45,7 +49,10 @@ export default async function AssignmentPage(props: PageProps<"/assignments/[ass
     referenceCount: assignment.references.length,
     runCount: assignment.runCount,
   };
-  const enoughToCompare = assignment.submissions.length >= 2;
+  const enoughToCompare = assignment.submissions.length >= MIN_SUBMISSIONS;
+  const runs = await listRuns(user.id, assignment.id, user);
+  const latestId = runs[0]?.id;
+  const latest = latestId ? await getRun(user.id, latestId) : null;
 
   return (
     <>
@@ -78,11 +85,18 @@ export default async function AssignmentPage(props: PageProps<"/assignments/[ass
               }
             />
             <DeleteAssignment assignment={counts} />
+            <RunAnalysisButton
+              assignmentId={assignment.id}
+              submissionCount={assignment.submissions.length}
+              minimum={MIN_SUBMISSIONS}
+            />
           </>
         }
       />
 
       <AssignmentTabs
+        // A new run remounts the tabs, so they open on the tab its URL names (Results).
+        key={latestId ?? "no-runs"}
         initial={tab}
         panels={[
           {
@@ -114,14 +128,16 @@ export default async function AssignmentPage(props: PageProps<"/assignments/[ass
           {
             value: "results",
             label: "Results",
-            content: (
+            content: latest ? (
+              <RunResults run={latest} thresholds={user} heading="Latest run" />
+            ) : (
               <EmptyState
                 icon={Play}
                 title="No results yet"
                 description={
                   enoughToCompare
                     ? `Running the analysis compares all ${plural(assignment.submissions.length, "submission")} pair by pair, and each one against the references. The ranked pairs and a heatmap appear here.`
-                    : "The analysis needs at least 2 submissions to compare. Upload them on the Submissions tab, then the ranked pairs appear here."
+                    : `The analysis needs at least ${MIN_SUBMISSIONS} submissions to compare. Upload them on the Submissions tab, then the ranked pairs appear here.`
                 }
               />
             ),
@@ -130,7 +146,9 @@ export default async function AssignmentPage(props: PageProps<"/assignments/[ass
             value: "history",
             label: "History",
             count: assignment.runCount,
-            content: (
+            content: runs.length ? (
+              <RunHistory runs={runs} />
+            ) : (
               <EmptyState
                 icon={History}
                 title="No runs yet"
