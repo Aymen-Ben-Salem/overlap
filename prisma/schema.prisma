@@ -1,0 +1,145 @@
+// Overlap database schema. See .scratch/overlap/spec.md ("Schema").
+// Only the datasource provider needs changing to move to PostgreSQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Theme {
+  light
+  dark
+}
+
+enum DocumentKind {
+  SUBMISSION
+  REFERENCE
+}
+
+enum Language {
+  en
+  fr
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  email               String   @unique
+  name                String
+  passwordHash        String
+  highThreshold       Float    @default(0.50)
+  suspiciousThreshold Float    @default(0.25)
+  theme               Theme    @default(light)
+  createdAt           DateTime @default(now())
+
+  sessions Session[]
+  courses  Course[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  code        String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignments Assignment[]
+
+  @@index([userId])
+}
+
+model Assignment {
+  id                 String    @id @default(cuid())
+  courseId           String
+  course             Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title              String
+  description        String?
+  dueDate            DateTime?
+  // Bumped on every Document create/edit/delete; a run older than this is Outdated.
+  documentsChangedAt DateTime  @default(now())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  documents Document[]
+  runs      AnalysisRun[]
+
+  @@index([courseId])
+}
+
+model Document {
+  id               String       @id @default(cuid())
+  assignmentId     String
+  assignment       Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  kind             DocumentKind
+  // The student name for a submission, the source title for a reference.
+  label            String
+  originalFilename String?
+  mimeType         String?
+  sizeBytes        Int?
+  text             String
+  wordCount        Int
+  // Set at upload by the analysis engine and backfilled on each run.
+  language         Language?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  pairsAsA PairResult[] @relation("PairDocA")
+  pairsAsB PairResult[] @relation("PairDocB")
+
+  @@index([assignmentId, kind])
+}
+
+model AnalysisRun {
+  id              String     @id @default(cuid())
+  assignmentId    String
+  assignment      Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  createdAt       DateTime   @default(now())
+  submissionCount Int
+  referenceCount  Int
+  pairCount       Int
+  maxScore        Float
+
+  pairs PairResult[]
+
+  @@index([assignmentId, createdAt])
+}
+
+// Labels and kinds are snapshots taken when the run happened, so a run's
+// results stay readable after a document is renamed or deleted.
+// The Risk Level is never stored: it comes from the score and the user's thresholds.
+model PairResult {
+  id              String       @id @default(cuid())
+  runId           String
+  run             AnalysisRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  docAId          String?
+  docA            Document?    @relation("PairDocA", fields: [docAId], references: [id], onDelete: SetNull)
+  docBId          String?
+  docB            Document?    @relation("PairDocB", fields: [docBId], references: [id], onDelete: SetNull)
+  docALabel       String
+  docBLabel       String
+  docAKind        DocumentKind
+  docBKind        DocumentKind
+  containmentAB   Float
+  containmentBA   Float
+  score           Float
+  topicSimilarity Float
+
+  @@index([runId, score])
+}
