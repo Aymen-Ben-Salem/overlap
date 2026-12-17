@@ -104,6 +104,29 @@ describe("analyze: disguised and partial copies", () => {
   });
 });
 
+describe("analyze: topic similarity", () => {
+  it("scores two same-topic essays with no shared passages Clear, but with a noticeable topic similarity", () => {
+    const { pairs } = analyze([
+      sub("a", PHONES_ESSAY),
+      sub("b", PHONES_ESSAY_INDEPENDENT),
+      sub("c", VOLCANO_ESSAY),
+    ]);
+    const sameTopic = pairs.find((p) => p.aId === "a" && p.bId === "b")!;
+    const unrelated = pairs.find((p) => p.aId === "a" && p.bId === "c")!;
+
+    expect(riskLevel(sameTopic.score, DEFAULT_THRESHOLDS)).toBe("clear");
+    expect(sameTopic.topicSimilarity).toBeGreaterThan(0.1);
+    expect(sameTopic.topicSimilarity).toBeGreaterThan(unrelated.topicSimilarity * 3);
+  });
+
+  it("gives identical documents a topic similarity of 1 and unrelated ones close to 0", () => {
+    const { pairs } = analyze([sub("a", PHONES_ESSAY), sub("b", PHONES_ESSAY), sub("c", VOLCANO_ESSAY)]);
+
+    expect(pairs[0].topicSimilarity).toBeCloseTo(1, 6);
+    expect(pairs[1].topicSimilarity).toBeLessThan(0.05);
+  });
+});
+
 describe("analyze: which pairs are compared", () => {
   it("compares submissions with each other and with references, never references with each other", () => {
     const { pairs } = analyze([
@@ -134,6 +157,7 @@ describe("analyze: short documents", () => {
     expect(pairs).toHaveLength(3);
     for (const pair of pairs) {
       expect(pair).toMatchObject({ containmentAB: 0, containmentBA: 0, score: 0 });
+      expect(Number.isFinite(pair.topicSimilarity)).toBe(true);
     }
   });
 });

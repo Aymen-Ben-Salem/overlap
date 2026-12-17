@@ -6,6 +6,7 @@
 import { shingleHashes } from "./shingles";
 import { guessLanguage, withoutStopWords, type Language } from "./stopwords";
 import { tokenize } from "./text";
+import { cosine, tfidfVectors } from "./tfidf";
 
 export type { Language };
 
@@ -26,6 +27,8 @@ export type PairResult = {
   containmentBA: number;
   /** max(containmentAB, containmentBA): the headline number. */
   score: number;
+  /** TF-IDF cosine (shared vocabulary), for information only. */
+  topicSimilarity: number;
 };
 export type AnalysisResult = { documents: DocumentResult[]; pairs: PairResult[] };
 
@@ -44,8 +47,9 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
     const language = guessLanguage(terms.map((t) => t.value));
     const content = withoutStopWords(terms, language).map((t) => t.value);
     const shingles = new Set(shingleHashes(content, k));
-    return { doc, language, wordCount, shingles };
+    return { doc, language, wordCount, content, shingles };
   });
+  const vectors = tfidfVectors(prepared.map((p) => p.content));
 
   // Inverted index: shingle hash → documents containing it. Counting shared
   // shingles through it only touches shingles that are actually shared.
@@ -79,6 +83,7 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
         containmentAB,
         containmentBA,
         score: Math.max(containmentAB, containmentBA),
+        topicSimilarity: cosine(vectors[i], vectors[j]),
       });
     }
   }
