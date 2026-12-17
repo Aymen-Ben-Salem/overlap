@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { checkThresholdPercents } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 import { saveThresholdsAction } from "./actions";
-import { useSavedToast } from "./use-saved-toast";
+import { useSavedToast } from "@/components/forms/use-saved-toast";
 
 export function ThresholdsForm({ high, suspicious }: { high: number; suspicious: number }) {
   const [state, action] = useActionState(saveThresholdsAction, null);

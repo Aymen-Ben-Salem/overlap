@@ -3,16 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { changePassword, requireUser } from "@/lib/auth";
 import { setName, setThresholds } from "@/lib/account";
-import { type FieldErrors, formText } from "@/lib/forms";
+import { type ActionState, formText } from "@/lib/forms";
 
-/**
- * Every settings form returns the same shape: field errors, or a `savedAt`
- * stamp the form uses to show its "Saved" toast once per save.
- */
-export type SettingsFormState = {
-  errors: FieldErrors<string>;
-  savedAt?: number;
-} | null;
+type SettingsFormState = ActionState;
 
 export async function saveThresholdsAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
   const user = await requireUser();

@@ -5,7 +5,7 @@ import { Field } from "@/components/forms/field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/validation";
 import { saveNameAction, savePasswordAction } from "./actions";
-import { useSavedToast } from "./use-saved-toast";
+import { useSavedToast } from "@/components/forms/use-saved-toast";
 
 export function NameForm({ name, email }: { name: string; email: string }) {
   const [state, action] = useActionState(saveNameAction, null);
