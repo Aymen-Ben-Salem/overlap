@@ -119,12 +119,11 @@ export async function logIn(input: {
   if (emailError) return { ok: false, errors: { email: emailError } };
   if (!input.password) return { ok: false, errors: { password: "Enter your password." } };
 
+  // One message for an unknown email and a wrong password, so the login form
+  // can't be used to find out which emails have an account.
   const user = await db.user.findUnique({ where: { email } });
-  if (!user) {
-    return { ok: false, errors: { email: "No account uses this email. Check it, or create an account." } };
-  }
-  if (!(await bcrypt.compare(input.password, user.passwordHash))) {
-    return { ok: false, errors: { password: "Wrong password. Try again." } };
+  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+    return { ok: false, errors: { password: "Wrong email or password. Check both and try again." } };
   }
 
   await startSession(user.id);
