@@ -1,9 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { analyze, detectLanguage } from "./index";
-import { FRENCH_ESSAY, PHONES_ESSAY, VOLCANO_ESSAY } from "./fixtures";
+import { analyze, detectLanguage, riskLevel } from "./index";
+import {
+  BEES_REFERENCE,
+  FRENCH_ESSAY,
+  PHONES_ESSAY,
+  PHONES_ESSAY_INDEPENDENT,
+  PRINTING_REFERENCE,
+  VOLCANO_ESSAY,
+} from "./fixtures";
+
+const DEFAULT_THRESHOLDS = { highThreshold: 0.5, suspiciousThreshold: 0.25 };
 
 function sub(id: string, text: string) {
   return { id, kind: "submission" as const, text };
+}
+
+function ref(id: string, text: string) {
+  return { id, kind: "reference" as const, text };
+}
+
+function paragraphs(text: string): string[] {
+  return text.split(/\n\s*\n/);
+}
+
+function sentences(text: string): string[] {
+  return text.match(/[^.!?]+[.!?]/g)!.map((s) => s.trim());
 }
 
 describe("analyze: containment", () => {
@@ -46,6 +67,66 @@ describe("analyze: containment", () => {
   });
 });
 
+describe("analyze: disguised and partial copies", () => {
+  it("still scores High when the sentences of a copied text are shuffled", () => {
+    const all = sentences(PHONES_ESSAY);
+    // Deterministic shuffle: odd sentences first, then even ones, each group reversed.
+    const shuffled = [...all.filter((_, i) => i % 2), ...all.filter((_, i) => i % 2 === 0)].reverse().join(" ");
+
+    const { pairs } = analyze([sub("original", PHONES_ESSAY), sub("shuffled", shuffled)]);
+
+    expect(riskLevel(pairs[0].score, DEFAULT_THRESHOLDS)).toBe("high");
+  });
+
+  it("gives short→long containment of about 1.0 when a short text is pasted whole into a long one", () => {
+    const short = paragraphs(PHONES_ESSAY)[1];
+    const long = [VOLCANO_ESSAY, short, PRINTING_REFERENCE].join("\n\n");
+
+    const { pairs } = analyze([sub("short", short), sub("long", long)]);
+
+    expect(pairs[0].containmentAB).toBeGreaterThan(0.95);
+    expect(pairs[0].containmentBA).toBeLessThan(0.3);
+    expect(riskLevel(pairs[0].score, DEFAULT_THRESHOLDS)).toBe("high");
+  });
+
+  it("scores a partial copy in proportion to how much was copied", () => {
+    // One paragraph from the phones essay plus three original paragraphs.
+    const copied = paragraphs(PHONES_ESSAY)[2];
+    const mixed = [...paragraphs(PHONES_ESSAY_INDEPENDENT).slice(0, 3), copied].join("\n\n");
+
+    const { pairs } = analyze([sub("original", PHONES_ESSAY), sub("mixed", mixed)]);
+
+    // About a quarter of each essay is shared.
+    expect(pairs[0].containmentAB).toBeGreaterThan(0.15);
+    expect(pairs[0].containmentAB).toBeLessThan(0.35);
+    expect(pairs[0].containmentBA).toBeGreaterThan(0.15);
+    expect(pairs[0].containmentBA).toBeLessThan(0.4);
+  });
+});
+
+describe("analyze: which pairs are compared", () => {
+  it("compares submissions with each other and with references, never references with each other", () => {
+    const { pairs } = analyze([
+      ref("r1", PRINTING_REFERENCE),
+      sub("s1", PHONES_ESSAY),
+      ref("r2", BEES_REFERENCE),
+      sub("s2", VOLCANO_ESSAY),
+    ]);
+
+    const keys = pairs.map((p) => [p.aId, p.bId].sort().join("+")).sort();
+    expect(keys).toEqual(["r1+s1", "r1+s2", "r2+s1", "r2+s2", "s1+s2"]);
+  });
+
+  it("detects a submission that copied a paragraph from a reference", () => {
+    const copied = paragraphs(PRINTING_REFERENCE)[0];
+    const essay = [paragraphs(PHONES_ESSAY)[0], copied].join("\n\n");
+
+    const { pairs } = analyze([sub("s1", essay), ref("r1", PRINTING_REFERENCE)]);
+
+    expect(pairs[0].score).toBeGreaterThan(0.4);
+  });
+});
+
 describe("analyze: short documents", () => {
   it("does not throw on documents too short to make a shingle, and scores them 0", () => {
     const { pairs } = analyze([sub("short", "Too short."), sub("empty", ""), sub("essay", PHONES_ESSAY)]);
@@ -76,5 +157,21 @@ describe("language detection", () => {
       { id: "en", language: "en", wordCount: 7 },
     ]);
     expect(documents[0].wordCount).toBeGreaterThan(100);
+  });
+});
+
+describe("riskLevel", () => {
+  const thresholds = { highThreshold: 0.5, suspiciousThreshold: 0.25 };
+
+  it("puts a score exactly on a threshold into the higher level", () => {
+    expect(riskLevel(0.5, thresholds)).toBe("high");
+    expect(riskLevel(0.25, thresholds)).toBe("suspicious");
+  });
+
+  it("labels scores between and below the thresholds", () => {
+    expect(riskLevel(1, thresholds)).toBe("high");
+    expect(riskLevel(0.4999, thresholds)).toBe("suspicious");
+    expect(riskLevel(0.2499, thresholds)).toBe("clear");
+    expect(riskLevel(0, thresholds)).toBe("clear");
   });
 });

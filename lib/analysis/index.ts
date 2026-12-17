@@ -93,3 +93,14 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
 export function detectLanguage(text: string): Language {
   return guessLanguage(tokenize(text).terms.map((t) => t.value));
 }
+
+export type RiskLevel = "high" | "suspicious" | "clear";
+/** Same shape as the user's stored thresholds (fractions, e.g. 0.5). */
+export type RiskThresholds = { highThreshold: number; suspiciousThreshold: number };
+
+/** Label a score high, suspicious or clear. A score exactly on a threshold gets the higher level. */
+export function riskLevel(score: number, thresholds: RiskThresholds): RiskLevel {
+  if (score >= thresholds.highThreshold) return "high";
+  if (score >= thresholds.suspiciousThreshold) return "suspicious";
+  return "clear";
+}
