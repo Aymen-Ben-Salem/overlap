@@ -8,8 +8,10 @@
  * Direction: a light, editorial admin dashboard. Teal ink on an off-white
  * paper ground (palette "teal-on-paper"), Geist + Geist Mono. The chrome stays
  * calm and nearly colourless so that red and amber can mean one thing only:
- * risk. Nothing outside a Risk Level uses red or amber (deleting uses
- * --destructive, which is the same red on purpose: it is a dangerous action).
+ * risk. Nothing outside a Risk Level uses red or amber. The one exception is
+ * --destructive, for delete actions only: the same red on purpose, because
+ * deleting is dangerous. Form validation errors are not risk, so they use
+ * --invalid (ink, with an alert icon), never red.
  *
  * The theme is a class on <html> ("dark"), set server-side from the user's
  * saved preference, so there is no flash and no localStorage.
@@ -37,6 +39,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-invalid: var(--invalid);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -99,6 +102,7 @@
   --ring: #0d7480;
 
   --destructive: #b42318;
+  --invalid: #10292d;
 
   --sidebar: #f0f4f2;
   --sidebar-foreground: #2c4649;
@@ -147,6 +151,7 @@
   --ring: #6cc1c8;
 
   --destructive: #f2705f;
+  --invalid: #e3ecea;
 
   --sidebar: #0e191b;
   --sidebar-foreground: #b6c8c7;

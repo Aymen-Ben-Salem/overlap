@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError } from "./field-error";
 import { cn } from "@/lib/utils";
 
 type FieldProps = React.ComponentProps<typeof Input> & {
@@ -24,9 +25,7 @@ export function Field({ name, label, error, hint, className, id, ...inputProps }
         {...inputProps}
       />
       {error ? (
-        <p id={`${inputId}-error`} className="text-[13px] text-destructive">
-          {error}
-        </p>
+        <FieldError id={`${inputId}-error`}>{error}</FieldError>
       ) : hint ? (
         <p id={`${inputId}-hint`} className="text-[13px] text-muted-foreground">
           {hint}

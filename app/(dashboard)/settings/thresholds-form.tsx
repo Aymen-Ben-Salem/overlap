@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError } from "@/components/forms/field-error";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { cn } from "@/lib/utils";
 import { saveThresholdsAction } from "./actions";
@@ -85,11 +86,7 @@ function PercentField({
           %
         </span>
       </div>
-      {error && (
-        <p id={`${name}-error`} className="text-[13px] text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${name}-error`}>{error}</FieldError>}
     </div>
   );
 }
