@@ -1,0 +1,95 @@
+/**
+ * Overlap's analysis engine: pure plagiarism detection, no I/O.
+ * This file is the only entry point; everything else in the folder is internal.
+ */
+
+import { shingleHashes } from "./shingles";
+import { guessLanguage, withoutStopWords, type Language } from "./stopwords";
+import { tokenize } from "./text";
+
+export type { Language };
+
+export type DocumentKind = "submission" | "reference";
+export type AnalysisDocument = { id: string; kind: DocumentKind; text: string };
+export type EngineOptions = {
+  /** Words per shingle. Default 5. */
+  shingleSize?: number;
+};
+
+export type DocumentResult = { id: string; language: Language; wordCount: number };
+export type PairResult = {
+  aId: string;
+  bId: string;
+  /** Fraction of A's shingles found in B ("how much of A is in B"). */
+  containmentAB: number;
+  /** Fraction of B's shingles found in A. */
+  containmentBA: number;
+  /** max(containmentAB, containmentBA): the headline number. */
+  score: number;
+};
+export type AnalysisResult = { documents: DocumentResult[]; pairs: PairResult[] };
+
+const DEFAULT_SHINGLE_SIZE = 5;
+
+/**
+ * Compare every submission with every other submission and with every
+ * reference (never reference with reference) and score each pair.
+ */
+export function analyze(documents: AnalysisDocument[], options: EngineOptions = {}): AnalysisResult {
+  const k = options.shingleSize ?? DEFAULT_SHINGLE_SIZE;
+  const n = documents.length;
+
+  const prepared = documents.map((doc) => {
+    const { terms, wordCount } = tokenize(doc.text);
+    const language = guessLanguage(terms.map((t) => t.value));
+    const content = withoutStopWords(terms, language).map((t) => t.value);
+    const shingles = new Set(shingleHashes(content, k));
+    return { doc, language, wordCount, shingles };
+  });
+
+  // Inverted index: shingle hash → documents containing it. Counting shared
+  // shingles through it only touches shingles that are actually shared.
+  const index = new Map<number, number[]>();
+  prepared.forEach(({ shingles }, docIndex) => {
+    for (const hash of shingles) {
+      const holders = index.get(hash);
+      if (holders) holders.push(docIndex);
+      else index.set(hash, [docIndex]);
+    }
+  });
+  const shared = new Uint32Array(n * n);
+  for (const holders of index.values()) {
+    for (let x = 0; x < holders.length; x++) {
+      for (let y = x + 1; y < holders.length; y++) shared[holders[x] * n + holders[y]]++;
+    }
+  }
+
+  const pairs: PairResult[] = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const a = prepared[i];
+      const b = prepared[j];
+      if (a.doc.kind === "reference" && b.doc.kind === "reference") continue;
+      const common = shared[i * n + j];
+      const containmentAB = a.shingles.size ? common / a.shingles.size : 0;
+      const containmentBA = b.shingles.size ? common / b.shingles.size : 0;
+      pairs.push({
+        aId: a.doc.id,
+        bId: b.doc.id,
+        containmentAB,
+        containmentBA,
+        score: Math.max(containmentAB, containmentBA),
+      });
+    }
+  }
+
+  return {
+    documents: prepared.map(({ doc, language, wordCount }) => ({ id: doc.id, language, wordCount })),
+    pairs,
+  };
+}
+
+/** Detect whether a text is English or French, from its stop-word frequency. */
+export function detectLanguage(text: string): Language {
+  return guessLanguage(tokenize(text).terms.map((t) => t.value));
+}
