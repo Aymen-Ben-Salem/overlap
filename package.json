@@ -11,7 +11,8 @@
     "test:watch": "node scripts/vitest.mjs",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:reset": "prisma migrate reset"
+    "db:reset": "prisma migrate reset",
+    "db:seed": "tsx prisma/seed.mts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
