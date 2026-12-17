@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
       // Bulk upload of up to 40 files (5 MB each) goes through one Server Action.
       bodySizeLimit: "50mb",
     },
+    // proxy.ts runs on every page route and buffers the request body, cut at
+    // 10 MB by default: without this, an upload over 10 MB arrives truncated.
+    proxyClientMaxBodySize: "50mb",
   },
 };
 

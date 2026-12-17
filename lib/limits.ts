@@ -24,6 +24,6 @@ export function slotsLeft(kind: DocumentKindName, existing: number): number {
 export function describeSlots(kind: DocumentKindName, existing: number): string {
   const left = slotsLeft(kind, existing);
   const max = MAX_DOCUMENTS[kind];
-  if (left === 0) return `All ${max} ${KIND_WORDS[kind].many} slots are used. Delete one to add another.`;
+  if (left === 0) return `All ${max} ${KIND_WORDS[kind].one} slots are used. Delete one to add another.`;
   return `${left} of ${max} ${left === 1 ? "slot" : "slots"} left.`;
 }
