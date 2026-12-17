@@ -15,7 +15,7 @@ export function Field({ name, label, error, hint, className, id, ...inputProps }
   const inputId = id ?? name;
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid content-start gap-1.5", className)}>
       <Label htmlFor={inputId}>{label}</Label>
       <Input
         id={inputId}
