@@ -12,7 +12,7 @@ export default function LoginPage() {
       <LoginForm />
       <p className="mt-6 text-[14px] text-muted-foreground">
         New here?{" "}
-        <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link href="/register" className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           Create an account
         </Link>
       </p>
