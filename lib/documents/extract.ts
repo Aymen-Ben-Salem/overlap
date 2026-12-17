@@ -12,9 +12,7 @@ import { extractText as extractPdfText, getDocumentProxy } from "unpdf";
 import { analyze, type Language } from "@/lib/analysis";
 import { MAX_FILE_BYTES, MIN_WORDS, type Rejection } from "./rules";
 
-export { ACCEPTED_EXTENSIONS, MAX_FILE_BYTES, MIN_WORDS, REJECTION_MESSAGES, type Rejection } from "./rules";
-
-export type Extracted ={ ok: true; text: string; wordCount: number; language: Language };
+export type Extracted = { ok: true; text: string; wordCount: number; language: Language };
 export type ExtractResult = Extracted | { ok: false; rejection: Rejection };
 
 /**
@@ -30,9 +28,9 @@ export function checkText(raw: string): ExtractResult {
   return { ok: true, text, wordCount, language };
 }
 
-/** The file types the upload accepts, by extension (browsers often send no MIME type). */
-// One reader per accepted extension (rules.ts). A reader throws when a file is
-// corrupt; extractText turns that into "unreadable".
+// One reader per accepted extension (rules.ts), chosen by extension because
+// browsers often send no MIME type. A reader throws when a file is corrupt;
+// extractText turns that into "unreadable".
 const READERS: Record<string, (bytes: Uint8Array) => Promise<string>> = {
   txt: async (bytes) => decodeText(bytes),
   pdf: async (bytes) => {

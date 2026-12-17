@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { DocumentKind } from "@/lib/generated/prisma/enums";
 import { KIND_WORDS, MAX_DOCUMENTS, slotsLeft } from "@/lib/limits";
-import { checkText, REJECTION_MESSAGES } from "./extract";
+import { checkText } from "./extract";
+import { MAX_FILE_BYTES, REJECTION_MESSAGES } from "./rules";
 
 /**
  * Submissions and references. Every function checks ownership through
@@ -26,8 +27,8 @@ export type SaveResult = { ok: true; count: number } | { ok: false; message: str
 
 const ownedBy = (userId: string) => ({ assignment: { course: { userId } } }) satisfies Prisma.DocumentWhereInput;
 
-/** Mark the assignment's results as possibly outdated. */
-function touch(tx: Prisma.TransactionClient, assignmentId: string) {
+/** Stamp Assignment.documentsChangedAt, which marks its existing runs Outdated. */
+function markDocumentsChanged(tx: Prisma.TransactionClient, assignmentId: string) {
   return tx.assignment.update({ where: { id: assignmentId }, data: { documentsChangedAt: new Date() } });
 }
 
@@ -51,11 +52,7 @@ export async function addDocuments(
   kind: DocumentKind,
   drafts: DocumentDraft[],
 ): Promise<SaveResult | null> {
-  const assignment = await db.assignment.findFirst({
-    where: { id: assignmentId, course: { userId } },
-    select: { id: true },
-  });
-  if (!assignment) return null;
+  // Validate before touching the database; a bad draft fails the whole batch.
   if (drafts.length === 0) return { ok: false, message: "There is nothing to save." };
 
   const rows: Prisma.DocumentCreateManyInput[] = [];
@@ -69,16 +66,24 @@ export async function addDocuments(
       assignmentId,
       kind,
       label: draft.label.trim(),
-      originalFilename: draft.originalFilename ?? null,
-      mimeType: draft.mimeType ?? null,
-      sizeBytes: draft.sizeBytes ?? null,
+      // Sent by the browser, so only kept within sane bounds.
+      originalFilename: draft.originalFilename?.slice(0, 255) || null,
+      mimeType: draft.mimeType?.slice(0, 127) || null,
+      sizeBytes: draft.sizeBytes && draft.sizeBytes > 0 ? Math.min(Math.round(draft.sizeBytes), MAX_FILE_BYTES) : null,
       text: checked.text,
       wordCount: checked.wordCount,
       language: checked.language,
     });
   }
 
+  // Ownership, the limit and the insert in one transaction: an assignment
+  // deleted meanwhile, or a second upload at once, can't slip between them.
   return db.$transaction(async (tx) => {
+    const assignment = await tx.assignment.findFirst({
+      where: { id: assignmentId, course: { userId } },
+      select: { id: true },
+    });
+    if (!assignment) return null;
     const existing = await tx.document.count({ where: { assignmentId, kind } });
     const left = slotsLeft(kind, existing);
     if (rows.length > left) {
@@ -92,7 +97,7 @@ export async function addDocuments(
       };
     }
     await tx.document.createMany({ data: rows });
-    await touch(tx, assignmentId);
+    await markDocumentsChanged(tx, assignmentId);
     return { ok: true, count: rows.length };
   });
 }
@@ -130,7 +135,7 @@ export async function renameDocument(
   if (error) return { ok: false, error };
   await db.$transaction(async (tx) => {
     await tx.document.update({ where: { id: documentId }, data: { label: rawLabel.trim() } });
-    await touch(tx, document.assignmentId);
+    await markDocumentsChanged(tx, document.assignmentId);
   });
   return { ok: true, assignmentId: document.assignmentId };
 }
@@ -144,7 +149,7 @@ export async function deleteDocument(userId: string, documentId: string): Promis
   if (!document) return null;
   await db.$transaction(async (tx) => {
     await tx.document.delete({ where: { id: documentId } });
-    await touch(tx, document.assignmentId);
+    await markDocumentsChanged(tx, document.assignmentId);
   });
   return document.assignmentId;
 }

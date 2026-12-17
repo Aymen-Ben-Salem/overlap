@@ -4,7 +4,7 @@
  */
 
 import type { Language } from "@/lib/analysis";
-import type { DocumentKindName } from "@/lib/limits";
+import { type DocumentKindName, MAX_DOCUMENTS } from "@/lib/limits";
 
 export type UploadDraft = {
   /** Stable key for the review list. */
@@ -22,5 +22,5 @@ export type UploadDraft = {
 
 /** A kind sent by the browser, checked: Server Actions are public endpoints. */
 export function parseKind(value: unknown): DocumentKindName | null {
-  return value === "SUBMISSION" || value === "REFERENCE" ? value : null;
+  return typeof value === "string" && Object.hasOwn(MAX_DOCUMENTS, value) ? (value as DocumentKindName) : null;
 }

@@ -5,9 +5,7 @@ import { changePassword, requireUser } from "@/lib/auth";
 import { setName, setThresholds } from "@/lib/account";
 import { type ActionState, formText } from "@/lib/forms";
 
-type SettingsFormState = ActionState;
-
-export async function saveThresholdsAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+export async function saveThresholdsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const result = await setThresholds(user.id, {
     highPercent: formText(formData, "highPercent"),
@@ -19,7 +17,7 @@ export async function saveThresholdsAction(_prev: SettingsFormState, formData: F
   return { errors: {}, savedAt: Date.now() };
 }
 
-export async function saveNameAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+export async function saveNameAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const result = await setName(user.id, formText(formData, "name"));
   if (!result.ok) return { errors: result.errors };
@@ -27,7 +25,7 @@ export async function saveNameAction(_prev: SettingsFormState, formData: FormDat
   return { errors: {}, savedAt: Date.now() };
 }
 
-export async function savePasswordAction(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+export async function savePasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const result = await changePassword(user.id, {
     currentPassword: formText(formData, "currentPassword"),

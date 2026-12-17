@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import { CircleAlert, FileUp, Loader2, X } from "lucide-react";
+import { FileUp, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import { FieldError } from "@/components/forms/field-error";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -125,10 +126,9 @@ export function BulkUpload({
           </Button>
         </div>
         {error && (
-          <p role="alert" className="flex w-full items-start justify-center gap-1.5 text-[13px] font-medium text-invalid">
-            <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+          <FieldError role="alert" className="w-full justify-center">
             {error}
-          </p>
+          </FieldError>
         )}
       </div>
 
@@ -240,22 +240,13 @@ function ReviewDialog({
         <div className="grid gap-1.5 text-[13px]">
           <p className="text-muted-foreground">{summary}</p>
           {over > 0 && (
-            <p className="flex items-start gap-1.5 font-medium text-invalid">
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              Only {plural(slotsLeft, "slot")} left: remove {plural(over, "file")} to save the rest.
-            </p>
+            <FieldError>Only {plural(slotsLeft, "slot")} left: remove {plural(over, "file")} to save the rest.</FieldError>
           )}
           {blankNames > 0 && (
-            <p className="flex items-start gap-1.5 font-medium text-invalid">
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              Fill in every {words.label.toLowerCase()} before saving.
-            </p>
+            <FieldError>Fill in every {words.label.toLowerCase()} before saving.</FieldError>
           )}
           {error && (
-            <p role="alert" className="flex items-start gap-1.5 font-medium text-invalid">
-              <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              {error}
-            </p>
+            <FieldError role="alert">{error}</FieldError>
           )}
         </div>
 
@@ -310,10 +301,7 @@ function DraftRow({
             {plural(draft.wordCount, "word")} · {draft.language.toUpperCase()}
           </p>
         ) : (
-          <p className="flex items-start gap-1.5 font-medium text-invalid">
-            <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {draft.reason}
-          </p>
+          <FieldError>{draft.reason}</FieldError>
         )}
       </div>
       <Button

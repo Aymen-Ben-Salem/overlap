@@ -4,15 +4,16 @@ import { revalidatePath } from "next/cache";
 import { ownsAssignment } from "@/lib/assignments";
 import { requireUser } from "@/lib/auth";
 import { type UploadDraft, parseKind } from "@/lib/documents/drafts";
-import { checkText, extractText, nameFromFilename, REJECTION_MESSAGES } from "@/lib/documents/extract";
+import { checkText, extractText, nameFromFilename } from "@/lib/documents/extract";
+import { REJECTION_MESSAGES } from "@/lib/documents/rules";
 import { addDocuments, deleteDocument, type DocumentDraft, renameDocument, validateLabel } from "@/lib/documents/store";
 import { type ActionState, formText, formValues } from "@/lib/forms";
 import { MAX_DOCUMENTS } from "@/lib/limits";
 
-const GONE = "This assignment no longer exists. Reload the page.";
+const ASSIGNMENT_GONE = "This assignment no longer exists. Reload the page.";
 const DOCUMENT_GONE = "This document no longer exists. Reload the page.";
 
-const refresh = (assignmentId: string) => revalidatePath(`/assignments/${assignmentId}`);
+const refreshAssignment = (assignmentId: string) => revalidatePath(`/assignments/${assignmentId}`);
 
 /**
  * Bulk upload, step 1: read every file and return a draft for each, with the
@@ -26,7 +27,7 @@ export async function parseUploadAction(
 ): Promise<{ drafts: UploadDraft[] } | { error: string }> {
   const user = await requireUser();
   const kind = parseKind(kindValue);
-  if (!kind || !(await ownsAssignment(user.id, String(assignmentId)))) return { error: GONE };
+  if (!kind || !(await ownsAssignment(user.id, String(assignmentId)))) return { error: ASSIGNMENT_GONE };
 
   const files = formData.getAll("files").filter((value): value is File => value instanceof File);
   if (files.length === 0) return { error: "Choose at least one file." };
@@ -62,7 +63,7 @@ export async function saveUploadAction(
 ): Promise<{ count: number } | { error: string }> {
   const user = await requireUser();
   const kind = parseKind(kindValue);
-  if (!kind || !Array.isArray(drafts)) return { error: GONE };
+  if (!kind || !Array.isArray(drafts)) return { error: ASSIGNMENT_GONE };
 
   const clean: DocumentDraft[] = drafts.map((d) => ({
     label: String(d?.label ?? ""),
@@ -72,9 +73,9 @@ export async function saveUploadAction(
     sizeBytes: Number.isFinite(d?.sizeBytes) ? Number(d.sizeBytes) : null,
   }));
   const result = await addDocuments(user.id, String(assignmentId), kind, clean);
-  if (!result) return { error: GONE };
+  if (!result) return { error: ASSIGNMENT_GONE };
   if (!result.ok) return { error: result.message };
-  refresh(String(assignmentId));
+  refreshAssignment(String(assignmentId));
   return { count: result.count };
 }
 
@@ -87,7 +88,7 @@ export async function pasteDocumentAction(
 ): Promise<ActionState> {
   const user = await requireUser();
   const kind = parseKind(kindValue);
-  if (!kind) return { errors: { form: GONE } };
+  if (!kind) return { errors: { form: ASSIGNMENT_GONE } };
 
   const label = formText(formData, "label");
   const text = formText(formData, "text");
@@ -99,9 +100,9 @@ export async function pasteDocumentAction(
   }
 
   const result = await addDocuments(user.id, String(assignmentId), kind, [{ label, text }]);
-  if (!result) return { errors: { form: GONE } };
+  if (!result) return { errors: { form: ASSIGNMENT_GONE } };
   if (!result.ok) return { errors: { form: result.message }, values: formValues(formData) };
-  refresh(String(assignmentId));
+  refreshAssignment(String(assignmentId));
   return { errors: {}, savedAt: Date.now() };
 }
 
@@ -114,7 +115,7 @@ export async function renameDocumentAction(
   const result = await renameDocument(user.id, String(documentId), formText(formData, "label"));
   if (!result) return { errors: { form: DOCUMENT_GONE } };
   if (!result.ok) return { errors: { label: result.error }, values: formValues(formData) };
-  refresh(result.assignmentId);
+  refreshAssignment(result.assignmentId);
   return { errors: {}, savedAt: Date.now() };
 }
 
@@ -122,5 +123,5 @@ export async function deleteDocumentAction(documentId: string): Promise<{ error:
   const user = await requireUser();
   const assignmentId = await deleteDocument(user.id, String(documentId));
   if (!assignmentId) return { error: DOCUMENT_GONE };
-  refresh(assignmentId);
+  refreshAssignment(assignmentId);
 }
