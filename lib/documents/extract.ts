@@ -10,20 +10,9 @@
 import mammoth from "mammoth";
 import { extractText as extractPdfText, getDocumentProxy } from "unpdf";
 import { analyze, type Language } from "@/lib/analysis";
+import { MAX_FILE_BYTES, MIN_WORDS, type Rejection } from "./rules";
 
-export const MIN_WORDS = 50;
-export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-
-export type Rejection = "unsupported-type" | "too-large" | "no-text" | "too-short" | "unreadable";
-
-/** What the teacher reads next to a rejected file. */
-export const REJECTION_MESSAGES: Record<Rejection, string> = {
-  "unsupported-type": "Not a PDF, DOCX or TXT file.",
-  "too-large": "Over 5 MB.",
-  "no-text": "No text found. A scanned PDF has only images of text.",
-  "too-short": `Under ${MIN_WORDS} words, too short to compare.`,
-  unreadable: "The file is damaged or isn't really this type.",
-};
+export { ACCEPTED_EXTENSIONS, MAX_FILE_BYTES, MIN_WORDS, REJECTION_MESSAGES, type Rejection } from "./rules";
 
 export type Extracted ={ ok: true; text: string; wordCount: number; language: Language };
 export type ExtractResult = Extracted | { ok: false; rejection: Rejection };
@@ -42,7 +31,8 @@ export function checkText(raw: string): ExtractResult {
 }
 
 /** The file types the upload accepts, by extension (browsers often send no MIME type). */
-// A reader throws when a file is corrupt; extractText turns that into "unreadable".
+// One reader per accepted extension (rules.ts). A reader throws when a file is
+// corrupt; extractText turns that into "unreadable".
 const READERS: Record<string, (bytes: Uint8Array) => Promise<string>> = {
   txt: async (bytes) => decodeText(bytes),
   pdf: async (bytes) => {
@@ -72,8 +62,6 @@ function decodeText(bytes: Uint8Array): string {
   if (controls > text.length / 100) throw new Error("Binary content in a text file");
   return text;
 }
-
-export const ACCEPTED_EXTENSIONS = Object.keys(READERS).map((ext) => `.${ext}`);
 
 function extensionOf(filename: string): string {
   const match = /\.([^.]+)$/.exec(filename);

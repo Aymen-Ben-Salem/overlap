@@ -155,6 +155,12 @@ export async function getAssignment(userId: string, assignmentId: string): Promi
   };
 }
 
+/** Whether the assignment exists and is the user's. */
+export async function ownsAssignment(userId: string, assignmentId: string): Promise<boolean> {
+  const found = await db.assignment.findFirst({ where: { ...ownedBy(userId), id: assignmentId }, select: { id: true } });
+  return found !== null;
+}
+
 /** Returns null when the course isn't the user's. */
 export async function createAssignment(
   userId: string,
