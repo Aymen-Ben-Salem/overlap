@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep the dev badge clear of the user menu in the sidebar's bottom-left corner.
+  devIndicators: { position: "bottom-right" },
   turbopack: {
     rules: {
       "*.css": {
