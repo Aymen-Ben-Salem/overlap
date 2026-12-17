@@ -103,7 +103,7 @@ export default async function CoursePage(props: PageProps<"/courses/[courseId]">
             <TableBody>
               {assignments.map((assignment) => (
                 <TableRow key={assignment.id}>
-                  <TableCell className="max-w-0 py-3.5 pl-5 whitespace-normal">
+                  <TableCell className="w-full max-w-0 py-3.5 pl-5 whitespace-normal">
                     <Link
                       href={`/assignments/${assignment.id}`}
                       className="rounded-sm text-[15px] font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

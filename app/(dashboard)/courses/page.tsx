@@ -60,7 +60,7 @@ export default async function CoursesPage() {
             <TableBody>
               {courses.map((course) => (
                 <TableRow key={course.id}>
-                  <TableCell className="max-w-0 py-3.5 pl-5 whitespace-normal">
+                  <TableCell className="w-full max-w-0 py-3.5 pl-5 whitespace-normal">
                     <Link
                       href={`/courses/${course.id}`}
                       className="rounded-sm text-[15px] font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
