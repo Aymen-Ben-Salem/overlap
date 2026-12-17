@@ -141,6 +141,14 @@ export default async function AssignmentPage(props: PageProps<"/assignments/[ass
         ]}
       />
 
+      {docId && !shown && (
+        // Unknown, deleted, from another assignment or another teacher's: all just "not found".
+        <DocumentViewer
+          title="Document not found"
+          meta="It may have been deleted. The documents of this assignment are listed in its tabs."
+          text=""
+        />
+      )}
       {shown && (
         <DocumentViewer
           title={shown.label}

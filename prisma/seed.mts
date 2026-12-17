@@ -17,7 +17,11 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.");
 const db = new PrismaClient({ adapter: new PrismaLibSql({ url }) });
 
-/** The same checks an upload goes through, so the demo data is what the app would store. */
+/**
+ * The text goes through the same checks as an upload, so it is stored exactly
+ * as an upload would store it. The demo files never existed: their names are
+ * given so the table looks like a real class, and their size is left empty.
+ */
 function document(kind: "SUBMISSION" | "REFERENCE", label: string, filename: string | null, raw: string) {
   const checked = checkText(raw);
   if (!checked.ok) throw new Error(`Demo text "${label}" was rejected: ${checked.rejection}`);
@@ -26,7 +30,7 @@ function document(kind: "SUBMISSION" | "REFERENCE", label: string, filename: str
     label,
     originalFilename: filename,
     mimeType: filename ? mimeTypeOf(filename) : null,
-    sizeBytes: filename ? Buffer.byteLength(checked.text) : null,
+    sizeBytes: null,
     text: checked.text,
     wordCount: checked.wordCount,
     language: checked.language,

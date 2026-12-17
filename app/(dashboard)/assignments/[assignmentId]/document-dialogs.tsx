@@ -111,9 +111,11 @@ export function DocumentViewer({
           <DialogTitle className="text-[17px] font-semibold">{title}</DialogTitle>
           <DialogDescription>{meta}</DialogDescription>
         </DialogHeader>
-        <div className="-mx-4 -mb-4 min-h-0 flex-1 overflow-y-auto border-t px-6 py-5">
-          <p className="max-w-prose text-[15px] leading-7 whitespace-pre-wrap">{text}</p>
-        </div>
+        {text && (
+          <div className="-mx-4 -mb-4 min-h-0 flex-1 overflow-y-auto border-t px-6 py-5">
+            <p className="max-w-prose text-[15px] leading-7 whitespace-pre-wrap">{text}</p>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
