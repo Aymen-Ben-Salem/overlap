@@ -3,7 +3,10 @@
  * whole percentages (50). A score on a threshold falls into the higher level.
  */
 
-export type Thresholds = { highThreshold: number; suspiciousThreshold: number };
+import type { RiskThresholds } from "@/lib/analysis";
+
+/** The engine's threshold shape: fractions, as stored on the User. */
+export type Thresholds = RiskThresholds;
 export type ThresholdField = "highPercent" | "suspiciousPercent";
 
 export const DEFAULT_THRESHOLDS: Thresholds = { highThreshold: 0.5, suspiciousThreshold: 0.25 };
