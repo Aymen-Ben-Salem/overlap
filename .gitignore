@@ -20,3 +20,9 @@ prisma/*.db*
 *.log
 coverage/
 .vercel
+
+# typescript
+*.tsbuildinfo
+
+# local tooling
+.taste-skill/
