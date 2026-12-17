@@ -72,7 +72,20 @@ export function DocumentsPanel({
                   <TableCell className="text-right font-mono text-[13px] tabular-nums">
                     {doc.wordCount.toLocaleString("en-GB")}
                   </TableCell>
-                  <TableCell className="font-mono text-[12px]">{doc.language?.toUpperCase() ?? "—"}</TableCell>
+                  <TableCell>
+                    {doc.language ? (
+                      <span
+                        className="inline-flex h-5 items-center rounded-sm border bg-background px-1.5 font-mono text-[11px] font-medium tracking-wide"
+                        title={doc.language === "fr" ? "French" : "English"}
+                      >
+                        {doc.language.toUpperCase()}
+                      </span>
+                    ) : (
+                      <span className="text-[13px] text-muted-foreground" title="Detected on the next analysis run">
+                        —
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-[13px] text-muted-foreground">{formatDate(doc.createdAt)}</TableCell>
                   <TableCell className="pr-5">
                     <div className="flex justify-end gap-0.5">
