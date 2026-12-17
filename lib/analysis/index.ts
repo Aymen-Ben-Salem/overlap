@@ -3,12 +3,13 @@
  * This file is the only entry point; everything else in the folder is internal.
  */
 
-import { shingleHashes } from "./shingles";
-import { guessLanguage, withoutStopWords, type Language } from "./stopwords";
+import { matchPassages, type Match } from "./matches";
+import { prepare } from "./prepare";
+import { guessLanguage, type Language } from "./stopwords";
 import { tokenize } from "./text";
 import { cosine, tfidfVectors } from "./tfidf";
 
-export type { Language };
+export type { Language, Match };
 
 export type DocumentKind = "submission" | "reference";
 export type AnalysisDocument = { id: string; kind: DocumentKind; text: string };
@@ -43,13 +44,10 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
   const n = documents.length;
 
   const prepared = documents.map((doc) => {
-    const { terms, wordCount } = tokenize(doc.text);
-    const language = guessLanguage(terms.map((t) => t.value));
-    const content = withoutStopWords(terms, language).map((t) => t.value);
-    const shingles = new Set(shingleHashes(content, k));
-    return { doc, language, wordCount, content, shingles };
+    const { language, wordCount, terms, hashes } = prepare(doc.text, k);
+    return { doc, language, wordCount, terms, shingles: new Set(hashes) };
   });
-  const vectors = tfidfVectors(prepared.map((p) => p.content));
+  const vectors = tfidfVectors(prepared.map((p) => p.terms.map((t) => t.value)));
 
   // Inverted index: shingle hash → documents containing it. Counting shared
   // shingles through it only touches shingles that are actually shared.
@@ -92,6 +90,16 @@ export function analyze(documents: AnalysisDocument[], options: EngineOptions = 
     documents: prepared.map(({ doc, language, wordCount }) => ({ id: doc.id, language, wordCount })),
     pairs,
   };
+}
+
+/**
+ * Find the passages two texts share, as character ranges in the original
+ * texts (ready to highlight). Neighbouring fragments are merged into one
+ * passage; passages never overlap and come back in the order of textA.
+ */
+export function findMatches(textA: string, textB: string, options: EngineOptions = {}): Match[] {
+  const k = options.shingleSize ?? DEFAULT_SHINGLE_SIZE;
+  return matchPassages(prepare(textA, k), prepare(textB, k), k);
 }
 
 /** Detect whether a text is English or French, from its stop-word frequency. */
