@@ -4,48 +4,52 @@
  */
 
 import type { RiskThresholds } from "@/lib/analysis";
+import type { FieldErrors, FormResult } from "@/lib/forms";
 
-/** The engine's threshold shape: fractions, as stored on the User. */
-export type Thresholds = RiskThresholds;
 export type ThresholdField = "highPercent" | "suspiciousPercent";
-
-export const DEFAULT_THRESHOLDS: Thresholds = { highThreshold: 0.5, suspiciousThreshold: 0.25 };
 
 export function toPercent(fraction: number): number {
   return Math.round(fraction * 100);
 }
 
-function parsePercent(raw: string, label: string): { value: number } | { error: string } {
+const RANGE_ERROR = "Use a whole number from 1 to 99.";
+
+function isPercent(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= 99;
+}
+
+/**
+ * The rule for a pair of whole percentages: each from 1 to 99, and High above
+ * Suspicious. Shared by the server (saving) and the form's live preview.
+ */
+export function checkThresholdPercents(high: number, suspicious: number): FieldErrors<ThresholdField> {
+  const errors: FieldErrors<ThresholdField> = {};
+  if (!isPercent(high)) errors.highPercent = RANGE_ERROR;
+  if (!isPercent(suspicious)) errors.suspiciousPercent = RANGE_ERROR;
+  if (!errors.highPercent && !errors.suspiciousPercent && high <= suspicious) {
+    errors.highPercent = `High must be above Suspicious (${suspicious}%).`;
+  }
+  return errors;
+}
+
+function toNumber(raw: string): number {
   const trimmed = raw.trim();
-  if (!trimmed) return { error: `Enter a ${label} threshold.` };
-  if (!/^\d+$/.test(trimmed)) return { error: "Use a whole number from 1 to 99." };
-  const value = Number(trimmed);
-  if (value < 1 || value > 99) return { error: "Use a whole number from 1 to 99." };
-  return { value };
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
 }
 
 export function parseThresholds(input: {
   highPercent: string;
   suspiciousPercent: string;
-}):
-  | { ok: true; thresholds: Thresholds }
-  | { ok: false; errors: Partial<Record<ThresholdField, string>> } {
-  const high = parsePercent(input.highPercent, "High");
-  const suspicious = parsePercent(input.suspiciousPercent, "Suspicious");
-
-  const errors: Partial<Record<ThresholdField, string>> = {};
-  if ("error" in high) errors.highPercent = high.error;
-  if ("error" in suspicious) errors.suspiciousPercent = suspicious.error;
-  if ("value" in high && "value" in suspicious && high.value <= suspicious.value) {
-    errors.highPercent = `High must be above Suspicious (${suspicious.value}%).`;
+}): (FormResult<ThresholdField> & { ok: false }) | { ok: true; thresholds: RiskThresholds } {
+  if (!input.highPercent.trim()) return { ok: false, errors: { highPercent: "Enter a High threshold." } };
+  if (!input.suspiciousPercent.trim()) {
+    return { ok: false, errors: { suspiciousPercent: "Enter a Suspicious threshold." } };
   }
+
+  const high = toNumber(input.highPercent);
+  const suspicious = toNumber(input.suspiciousPercent);
+  const errors = checkThresholdPercents(high, suspicious);
   if (errors.highPercent || errors.suspiciousPercent) return { ok: false, errors };
 
-  return {
-    ok: true,
-    thresholds: {
-      highThreshold: (high as { value: number }).value / 100,
-      suspiciousThreshold: (suspicious as { value: number }).value / 100,
-    },
-  };
+  return { ok: true, thresholds: { highThreshold: high / 100, suspiciousThreshold: suspicious / 100 } };
 }

@@ -1,7 +1,5 @@
 export const MIN_PASSWORD_LENGTH = 8;
 
-export type FieldErrors<F extends string> = Partial<Record<F | "form", string>>;
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function normalizeEmail(raw: string): string {

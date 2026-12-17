@@ -1,9 +1,9 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
 import { Check } from "lucide-react";
+import { useThemeSwitch } from "@/components/shell/use-theme-switch";
+import type { Theme } from "@/lib/generated/prisma/enums";
 import { cn } from "@/lib/utils";
-import { setThemeAction } from "../actions";
 
 const OPTIONS = [
   { value: "light", label: "Light", swatch: ["#f7f9f8", "#fcfdfd", "#06525c"] },
@@ -11,18 +11,8 @@ const OPTIONS = [
 ] as const;
 
 /** Saved the moment it is picked, like the toggle in the sidebar. */
-export function ThemeForm({ theme }: { theme: "light" | "dark" }) {
-  const [current, setCurrent] = useOptimistic(theme);
-  const [, startTransition] = useTransition();
-
-  function pick(value: "light" | "dark") {
-    if (value === current) return;
-    document.documentElement.classList.toggle("dark", value === "dark");
-    startTransition(async () => {
-      setCurrent(value);
-      await setThemeAction(value);
-    });
-  }
+export function ThemeForm({ theme }: { theme: Theme }) {
+  const [current, pick] = useThemeSwitch(theme);
 
   return (
     <fieldset>

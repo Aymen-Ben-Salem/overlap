@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/forms/field-error";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { checkThresholdPercents } from "@/lib/thresholds";
 import { cn } from "@/lib/utils";
 import { saveThresholdsAction } from "./actions";
 import { useSavedToast } from "./use-saved-toast";
@@ -93,9 +94,8 @@ function PercentField({
 
 /** A 0–100% bar split into the three Risk Levels, updated as the teacher types. */
 function BandPreview({ high, suspicious }: { high: number; suspicious: number }) {
-  const valid =
-    Number.isInteger(high) && Number.isInteger(suspicious) && suspicious >= 1 && high <= 99 && high > suspicious;
-  if (!valid) {
+  const errors = checkThresholdPercents(high, suspicious);
+  if (errors.highPercent || errors.suspiciousPercent) {
     return (
       <p className="rounded-md border border-dashed px-4 py-3 text-[14px] text-muted-foreground">
         The preview shows once High is above Suspicious.

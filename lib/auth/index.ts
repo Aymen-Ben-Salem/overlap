@@ -7,8 +7,8 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import type { Theme } from "@/lib/generated/prisma/enums";
 import { SESSION_COOKIE } from "./cookie";
+import type { FieldErrors, FormResult } from "@/lib/forms";
 import {
-  type FieldErrors,
   normalizeEmail,
   validateEmail,
   validateName,
@@ -34,8 +34,6 @@ export type CurrentUser = {
   highThreshold: number;
   suspiciousThreshold: number;
 };
-
-export type AuthResult<F extends string> = { ok: true } | { ok: false; errors: FieldErrors<F> };
 
 // ---------------------------------------------------------------- sessions
 
@@ -90,7 +88,7 @@ export async function register(input: {
   email: string;
   name: string;
   password: string;
-}): Promise<AuthResult<"email" | "name" | "password">> {
+}): Promise<FormResult<"email" | "name" | "password">> {
   const email = normalizeEmail(input.email);
   const name = input.name.trim();
 
@@ -115,7 +113,7 @@ export async function register(input: {
 export async function logIn(input: {
   email: string;
   password: string;
-}): Promise<AuthResult<"email" | "password">> {
+}): Promise<FormResult<"email" | "password">> {
   const email = normalizeEmail(input.email);
   const emailError = validateEmail(email);
   if (emailError) return { ok: false, errors: { email: emailError } };
@@ -145,7 +143,7 @@ export async function logOut(): Promise<void> {
 export async function changePassword(
   userId: string,
   input: { currentPassword: string; newPassword: string },
-): Promise<AuthResult<"currentPassword" | "newPassword">> {
+): Promise<FormResult<"currentPassword" | "newPassword">> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   if (!(await bcrypt.compare(input.currentPassword, user.passwordHash))) {
     return { ok: false, errors: { currentPassword: "Your current password is wrong." } };
