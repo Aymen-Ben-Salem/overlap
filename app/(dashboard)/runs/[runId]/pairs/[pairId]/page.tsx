@@ -46,34 +46,34 @@ export default async function ComparePage(props: PageProps<"/runs/[runId]/pairs/
   if (!pair) notFound();
 
   const level = riskLevel(pair.score, user);
-  const missing = [pair.textA === null && pair.docALabel, pair.textB === null && pair.docBLabel].filter(
+  const { docA, docB } = pair;
+  const missing = [docA === null && pair.docALabel, docB === null && pair.docBLabel].filter(
     (label): label is string => Boolean(label),
   );
 
   let view: React.ReactNode;
-  if (pair.textA !== null && pair.textB !== null) {
-    const matches = findMatches(pair.textA, pair.textB);
-    const segments = pairSegments(pair.textA, pair.textB, matches);
+  if (docA && docB) {
+    const matches = findMatches(docA.text, docB.text);
+    const segments = pairSegments(docA.text, docB.text, matches);
     const passages: ComparePassage[] = matches.map((m) => ({
       wordCount: m.wordCount,
-      excerpt: excerpt(pair.textA!.slice(m.aStart, m.aEnd)),
+      excerpt: excerpt(docA.text.slice(m.aStart, m.aEnd)),
     }));
-    const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
     view = (
       <CompareView
         a={{
           label: pair.docALabel,
           isReference: pair.docAKind === "REFERENCE",
-          text: pair.textA,
-          wordCount: words(pair.textA),
+          text: docA.text,
+          wordCount: docA.wordCount,
           segments: segments.a,
           contained: formatPercent(pair.containmentAB),
         }}
         b={{
           label: pair.docBLabel,
           isReference: pair.docBKind === "REFERENCE",
-          text: pair.textB,
-          wordCount: words(pair.textB),
+          text: docB.text,
+          wordCount: docB.wordCount,
           segments: segments.b,
           contained: formatPercent(pair.containmentBA),
         }}

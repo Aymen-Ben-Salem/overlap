@@ -38,7 +38,8 @@ export function CompareView({
   passages: ComparePassage[];
 }) {
   const panes = { a: useRef<HTMLDivElement>(null), b: useRef<HTMLDivElement>(null) };
-  const [hovered, setHovered] = useState<number | null>(null);
+  // The matches under the pointer: a merged B highlight stands for several.
+  const [hovered, setHovered] = useState<number[]>([]);
   const [flash, setFlash] = useState<{ sides: Side[]; match: number; at: number } | null>(null);
   const [current, setCurrent] = useState<number | null>(null);
   // A B highlight can stand for several A passages: repeated clicks walk through them.
@@ -119,7 +120,7 @@ export function CompareView({
           {doc.segments.map((segment, index) => {
             const text = doc.text.slice(segment.start, segment.end);
             if (segment.matches.length === 0) return <span key={index}>{text}</span>;
-            const lit = hovered !== null && segment.matches.includes(hovered);
+            const lit = segment.matches.some((m) => hovered.includes(m));
             const flashing = !!flash && flash.sides.includes(side) && segment.matches.includes(flash.match);
             const selected = current !== null && segment.matches.includes(current);
             return (
@@ -136,8 +137,8 @@ export function CompareView({
                     openFrom(side, segment, index);
                   }
                 }}
-                onMouseEnter={() => setHovered(segment.matches[0])}
-                onMouseLeave={() => setHovered(null)}
+                onMouseEnter={() => setHovered(segment.matches)}
+                onMouseLeave={() => setHovered([])}
                 className={cn(
                   "cursor-pointer rounded-[3px] bg-primary/12 text-foreground shadow-[inset_0_-2px_0_color-mix(in_oklab,var(--primary)_45%,transparent)] transition-[background-color,box-shadow] duration-150 [box-decoration-break:clone] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   (lit || selected) && "bg-primary/22 shadow-[inset_0_-2px_0_var(--primary)]",
@@ -180,8 +181,8 @@ export function CompareView({
                     "group flex w-full gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     current === match && "bg-accent",
                   )}
-                  onMouseEnter={() => setHovered(match)}
-                  onMouseLeave={() => setHovered(null)}
+                  onMouseEnter={() => setHovered([match])}
+                  onMouseLeave={() => setHovered([])}
                 >
                   <span className="tabular w-5 shrink-0 pt-px font-mono text-[12px] text-muted-foreground">{match + 1}</span>
                   <span className="min-w-0">

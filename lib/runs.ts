@@ -1,5 +1,5 @@
 import "server-only";
-import { analyze, type RiskThresholds } from "@/lib/analysis";
+import { analyze, riskLevel, type RiskThresholds } from "@/lib/analysis";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { DocumentKind } from "@/lib/generated/prisma/enums";
@@ -15,6 +15,11 @@ import type { DocumentKind } from "@/lib/generated/prisma/enums";
 const ownedBy = (userId: string) => ({ assignment: { course: { userId } } }) satisfies Prisma.AnalysisRunWhereInput;
 
 export const MIN_SUBMISSIONS = 2;
+
+/** The Outdated rule: a run older than the last change to its assignment's documents. */
+export function isOutdated(runCreatedAt: Date, documentsChangedAt: Date): boolean {
+  return runCreatedAt < documentsChangedAt;
+}
 
 export type RunAnalysisResult = { ok: true; runId: string } | { ok: false; message: string };
 
@@ -51,8 +56,16 @@ export async function runAnalysis(userId: string, assignmentId: string): Promise
 
   return db.$transaction(async (tx) => {
     // Gone meanwhile (deleted with its course, say): nothing to save the run under.
-    const still = await tx.assignment.findFirst({ where: { id: assignmentId, course: { userId } }, select: { id: true } });
-    if (!still) return { ok: false, message: "This assignment no longer exists. Reload the page." };
+    const stillExists = await tx.assignment.findFirst({
+      where: { id: assignmentId, course: { userId } },
+      select: { id: true },
+    });
+    if (!stillExists) return null;
+    // A document deleted while the analysis ran can't be linked from a pair.
+    const remaining = await tx.document.count({ where: { id: { in: [...byId.keys()] } } });
+    if (remaining < byId.size) {
+      return { ok: false, message: "A document was deleted while the analysis ran. Run it again." };
+    }
 
     // Backfill languages. Not an edit by the teacher, so documentsChangedAt is left alone.
     for (const doc of result.documents) {
@@ -175,14 +188,17 @@ export async function getRun(userId: string, runId: string): Promise<RunDetail |
   return {
     ...run,
     assignment,
-    outdated: run.createdAt < documentsChangedAt,
+    outdated: isOutdated(run.createdAt, documentsChangedAt),
     latest: runs[0]?.id === run.id,
   };
 }
 
 export type RunListItem = RunSummary & { highCount: number; suspiciousCount: number; outdated: boolean };
 
-/** Count each run's pairs at or above a score. */
+/**
+ * Count each run's pairs at or above a score. "At or above" is riskLevel's
+ * boundary rule: a score exactly on a threshold falls into the higher level.
+ */
 async function countAtLeast(runIds: string[], score: number): Promise<Map<string, number>> {
   const rows = await db.pairResult.groupBy({
     by: ["runId"],
@@ -222,7 +238,7 @@ export async function listRuns(
   return runs.map(({ assignment, ...run }) => ({
     ...run,
     ...counts(run.id),
-    outdated: run.createdAt < assignment.documentsChangedAt,
+    outdated: isOutdated(run.createdAt, assignment.documentsChangedAt),
   }));
 }
 
@@ -236,9 +252,9 @@ export async function deleteRun(userId: string, runId: string): Promise<string |
 
 export type PairDetail = PairRow & {
   run: { id: string; createdAt: Date; assignment: { id: string; title: string } };
-  /** The documents' current text, or null for one deleted since the run. */
-  textA: string | null;
-  textB: string | null;
+  /** The documents' current text and word count, or null for one deleted since the run. */
+  docA: { text: string; wordCount: number } | null;
+  docB: { text: string; wordCount: number } | null;
 };
 
 /** One pair of a run with both documents' text, or null when it isn't the user's. */
@@ -247,14 +263,13 @@ export async function getPair(userId: string, runId: string, pairId: string): Pr
     where: { id: pairId, runId, run: ownedBy(userId) },
     select: {
       ...PAIR_SELECT,
-      docA: { select: { text: true } },
-      docB: { select: { text: true } },
+      docA: { select: { text: true, wordCount: true } },
+      docB: { select: { text: true, wordCount: true } },
       run: { select: { id: true, createdAt: true, assignment: { select: { id: true, title: true } } } },
     },
   });
   if (!pair) return null;
-  const { docA, docB, ...rest } = pair;
-  return { ...rest, textA: docA?.text ?? null, textB: docB?.text ?? null };
+  return pair;
 }
 
 export type FlaggedPair = PairRow & { runId: string; assignmentTitle: string };
@@ -317,14 +332,14 @@ export async function getOverview(userId: string, thresholds: RiskThresholds): P
     assignmentCount: assignments.length,
     submissionCount,
     pairCount: scores.length,
-    highCount: scores.filter((s) => s.score >= thresholds.highThreshold).length,
+    highCount: scores.filter((s) => riskLevel(s.score, thresholds) === "high").length,
     scores: scores.map((s) => s.score),
     topPairs: topPairs.map(({ run, ...pair }) => ({ ...pair, assignmentTitle: run.assignment.title })),
     recentRuns: recent.map(({ assignment, ...run }) => ({
       ...run,
       assignment: { id: assignment.id, title: assignment.title },
       highCount: counts(run.id).highCount,
-      outdated: run.createdAt < assignment.documentsChangedAt,
+      outdated: isOutdated(run.createdAt, assignment.documentsChangedAt),
     })),
   };
 }

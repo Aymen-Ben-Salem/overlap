@@ -16,7 +16,10 @@ function fill(score: number): string {
   return `color-mix(in oklab, var(--chart-1) ${Math.round(score * 100)}%, var(--muted))`;
 }
 
-/** Cells this size or larger have room for their number. */
+/** Above this score a cell's fill is dark enough to need light text (a contrast cutoff, not a Risk Level). */
+const LIGHT_TEXT_FROM = 0.5;
+
+/** Up to this many submissions, the cells are big enough to show their number. */
 const LABELLED_UP_TO = 16;
 
 /**
@@ -108,7 +111,7 @@ export function Heatmap({
                   }
                   const pair = byPair.get(`${rowDoc.key}|${colDoc.key}`);
                   if (!pair) return <span key={colDoc.key} className="aspect-square rounded-[3px] bg-muted/40" />;
-                  const strong = pair.score > 0.5;
+                  const lightText = pair.score > LIGHT_TEXT_FROM;
                   return (
                     <button
                       key={colDoc.key}
@@ -118,7 +121,7 @@ export function Heatmap({
                       onClick={() => router.push(`/runs/${runId}/pairs/${pair.id}`)}
                       className={cn(
                         "grid aspect-square place-items-center rounded-[3px] font-mono text-[10px] transition-[transform,box-shadow] duration-100 hover:z-10 hover:scale-110 hover:shadow-[0_0_0_2px_var(--card),0_0_0_3px_var(--foreground)]",
-                        strong ? "text-background" : "text-foreground",
+                        lightText ? "text-background" : "text-foreground",
                       )}
                       style={{ background: fill(pair.score) }}
                     >

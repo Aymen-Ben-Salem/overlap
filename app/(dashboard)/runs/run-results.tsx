@@ -9,7 +9,7 @@ import { Heatmap, type HeatmapDocument, type HeatmapPair } from "./heatmap";
 import { type ResultRow, ResultsTable } from "./results-table";
 
 /** A document's identity in the heatmap: its id, or its label once it has been deleted. */
-function key(id: string | null, label: string): string {
+function heatmapKey(id: string | null, label: string): string {
   return id ?? `deleted:${label}`;
 }
 
@@ -19,8 +19,8 @@ function heatmapData(pairs: PairRow[], thresholds: RiskThresholds) {
   const cells: HeatmapPair[] = [];
   for (const pair of pairs) {
     if (pair.docAKind !== "SUBMISSION" || pair.docBKind !== "SUBMISSION") continue;
-    const a = key(pair.docAId, pair.docALabel);
-    const b = key(pair.docBId, pair.docBLabel);
+    const a = heatmapKey(pair.docAId, pair.docALabel);
+    const b = heatmapKey(pair.docBId, pair.docBLabel);
     documents.set(a, { key: a, label: pair.docALabel });
     documents.set(b, { key: b, label: pair.docBLabel });
     cells.push({ id: pair.id, a, b, score: pair.score, level: riskLevel(pair.score, thresholds) });

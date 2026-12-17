@@ -11,6 +11,7 @@ import { requireUser } from "@/lib/auth";
 import { formatDateTime, formatPercent, plural } from "@/lib/format";
 import { isReferencePair, scoreHistogram } from "@/lib/results";
 import { getOverview } from "@/lib/runs";
+import { cn } from "@/lib/utils";
 import { ScoreHistogram } from "./score-histogram";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -83,7 +84,7 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-xl border bg-card ${className ?? ""}`}>
+    <section className={cn("flex min-w-0 flex-col rounded-xl border bg-card", className)}>
       <header className="border-b px-5 py-4">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}

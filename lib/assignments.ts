@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { DocumentKind, Language } from "@/lib/generated/prisma/enums";
 import type { FieldErrors, FormResult } from "@/lib/forms";
+import { isOutdated } from "@/lib/runs";
 
 /**
  * Assignments. Ownership is checked through the course: an assignment whose
@@ -93,7 +94,7 @@ export async function listAssignments(userId: string, courseId: string): Promise
       referenceCount: counts.get(a.id)?.REFERENCE ?? 0,
       runCount: a._count.runs,
       latestRun: run
-        ? { createdAt: run.createdAt, maxScore: run.maxScore, outdated: run.createdAt < a.documentsChangedAt }
+        ? { createdAt: run.createdAt, maxScore: run.maxScore, outdated: isOutdated(run.createdAt, a.documentsChangedAt) }
         : null,
     };
   });
